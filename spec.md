@@ -70,6 +70,28 @@ can stop: crane lifts, concrete pours, and roofing.
 ## Validation
 11/25/26 in Middleton, ID 83644: 34-52 degrees Fahrenheit. Almost zero precipitation. Max wind 8mph, gusts 17 mph. Crane lifts: Go. Concrete Pours: No-Go. Roofing: Go.
 
+## Validation Results
+
+The app's calculation and input-validation functions were checked against the specified scenario, threshold boundaries, missing-data behavior, date and schedule rules, unit conversions, and timezone handling.
+
+| Validation case | Expected | Actual | Result |
+|---|---|---|---|
+| 11/25/26 Middleton, ID: crane lifts | Go | Go | Pass |
+| 11/25/26 Middleton, ID: concrete pours | No-Go | No-Go | Pass |
+| 11/25/26 Middleton, ID: roofing | Go | Go | Pass |
+| Crane thresholds and missing wind (8 checks) | Go at or below 20 mph sustained and 25 mph gust; Caution above those limits through 25/30 mph; No-Go above 25/30 mph; missing required wind unavailable | All 8 classifications matched | Pass |
+| Concrete thresholds and missing temperature (5 checks) | Go at or above 50°F; Caution from 40°F to below 50°F; No-Go below 40°F; missing temperature unavailable | All 5 classifications matched | Pass |
+| Roofing probability and precipitation fallback (9 checks) | Probability: Go through 20%, Caution above 20% through 50%, No-Go above 50%; fallback amount: 0 in Go, above 0 through 0.10 in Caution, above 0.10 in No-Go; both missing unavailable | All 9 classifications matched | Pass |
+| Daily aggregation and workability (5 checks) | No-Go precedes Caution; Caution precedes Go; missing hours make an all-Go day unavailable; percentages average available hours | All 5 results matched, including No-Go at 50% with incomplete data and Caution at 75% with incomplete data | Pass |
+| Invalid weather fields (8 checks) | Reject out-of-range temperature/probability, negative precipitation/wind, NaN, and infinity | All 8 values were rejected or accepted at the specified boundary | Pass |
+| Date, schedule, and unit inputs (11 checks) | Accept dates from 10 days past through 15 days ahead and valid same-day schedules; reject malformed/out-of-range dates, blank or malformed times, equal/reversed times, and unsupported units | All 11 cases matched | Pass |
+| Contiguous-US coordinate bounds (4 checks) | Accept coordinates on 24–50° N and 125–66° W limits; reject points outside them | All 4 cases matched | Pass |
+| Metric conversions (3 checks) | 32°F → 0°C; 1 mph → 1.6 km/h; 1 in → 25.40 mm | All 3 displayed conversions matched | Pass |
+| Missing work hour and daylight-saving fallback (4 checks) | Preserve a missing work hour as Data unavailable; retain both occurrences of a repeated local hour | All 4 cases matched | Pass |
+| **Total** | **60 checks** | **60 passed** | **Pass** |
+
+The Middleton case was evaluated using representative scheduled-hour values spanning 34–52°F, with the 34°F value inside the work window, 8 mph maximum sustained wind, 17 mph maximum gust, and near-zero precipitation. The spec does not provide hourly timing, so the concrete No-Go result assumes the sub-40°F hour occurs during work. Stage 6 mentions a second validation location, but no second location's inputs are specified. No live historical forecast was fetched for this calculation check.
+
 ## Input Validation and Failure Behavior
 - Starting date: reject empty, malformed, or out-of-range dates. The valid range is the previous 10 local calendar dates through the latest date supported by the Open-Meteo forecast endpoint. Show the allowed range and keep the last valid date. Do not fetch or present historical observations for past dates.
 - Location: reject locations outside the United States, coordinates outside latitude 24-50 and longitude -125--66, and selections that do not return usable coordinates. Do not allow text entry that is outside the map selection model unless geocoding also verifies and bounds it to the United States.

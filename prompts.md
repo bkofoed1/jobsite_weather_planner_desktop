@@ -45,3 +45,7 @@
 - Asked: Write a short `README.md` describing the app, required packages, and start command.
 - Changed: Replaced the longer README with a concise summary, Python/Tkinter requirements, package note, and `python3 app.py` command.
 - Worked: Yes; README now contains the requested information.
+
+- Asked: Add a Validation results section to `spec.md` with the expected-versus-actual table from the agent's validation run.
+- Changed: Added a results table for the 60 checks and documented the representative hourly assumption for the Middleton case and the unspecified second validation location.
+- Worked: Yes; `spec.md` now includes the requested results section.
