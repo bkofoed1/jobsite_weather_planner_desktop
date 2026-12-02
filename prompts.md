@@ -17,3 +17,7 @@
 - Asked: Allow scrolling to zoom on the map.
 - Changed: Made mouse-wheel zoom explicit in the map instructions and anchored scroll-wheel zoom at the pointer. Added pointer anchoring for Linux wheel-button events and documented the interaction.
 - Worked: The wheel handlers are implemented for macOS/Windows and Linux Tk events; I did not launch the GUI in this request.
+
+- Asked: Reported that scrolling did not work for either the map or the page.
+- Changed: Added a vertically scrollable page container and centralized mouse-wheel routing. Wheel input now zooms the map while the pointer is over it and scrolls the page elsewhere, with macOS/Windows and Linux Tk event forms handled. Updated the run guide.
+- Worked: Python syntax compilation passed. The interactive GUI was not launched in this environment.

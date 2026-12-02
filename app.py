@@ -252,9 +252,6 @@ class MapCanvas(Canvas):
         self.bind("<Button-1>", self.click)
         self.bind("<B1-Motion>", self.drag)
         self.bind("<ButtonRelease-1>", self.release)
-        self.bind("<MouseWheel>", self.wheel)
-        self.bind("<Button-4>", lambda event: self.zoom_by(1, event))
-        self.bind("<Button-5>", lambda event: self.zoom_by(-1, event))
         self.bind("<KeyPress-plus>", lambda _e: self.zoom_by(1))
         self.bind("<KeyPress-equal>", lambda _e: self.zoom_by(1))
         self.bind("<KeyPress-minus>", lambda _e: self.zoom_by(-1))
@@ -503,8 +500,22 @@ class PlannerApp:
             self.set_status("Preferences could not be saved to the local settings file.", "Caution")
 
     def build_ui(self):
-        outer = ttk.Frame(self.root, padding=(20, 14))
-        outer.pack(fill=BOTH, expand=True)
+        page = ttk.Frame(self.root)
+        page.pack(fill=BOTH, expand=True)
+        self.page_canvas = Canvas(page, background=COLORS["canvas"], highlightthickness=0, yscrollincrement=20)
+        page_scrollbar = ttk.Scrollbar(page, orient=VERTICAL, command=self.page_canvas.yview)
+        self.page_canvas.configure(yscrollcommand=page_scrollbar.set)
+        self.page_canvas.pack(side=LEFT, fill=BOTH, expand=True)
+        page_scrollbar.pack(side=RIGHT, fill=Y)
+        outer = ttk.Frame(self.page_canvas, padding=(20, 14))
+        self.page_window = self.page_canvas.create_window((0, 0), window=outer, anchor="nw")
+        outer.bind("<Configure>", self.update_page_scrollregion)
+        self.page_canvas.bind("<Configure>", self.resize_page_content)
+        # Tk delivers wheel events differently on macOS/Windows and X11. Route both
+        # forms centrally so the pointer decides between map zoom and page scrolling.
+        self.root.bind_all("<MouseWheel>", self.route_wheel, add="+")
+        self.root.bind_all("<Button-4>", self.route_wheel, add="+")
+        self.root.bind_all("<Button-5>", self.route_wheel, add="+")
         header = ttk.Frame(outer)
         header.pack(fill=X, pady=(0, 12))
         ttk.Label(header, text="Jobsite Weather Planner", style="Title.TLabel").pack(side=LEFT)
@@ -591,6 +602,38 @@ class PlannerApp:
         ttk.Button(actions, text="Save PDF…", command=self.export_pdf).pack(side=LEFT, padx=3)
         ttk.Button(actions, text="Export CSV…", command=self.export_csv).pack(side=LEFT, padx=3)
         ttk.Button(actions, text="Copy summary", command=self.copy_summary).pack(side=LEFT, padx=3)
+
+    def update_page_scrollregion(self, _event=None):
+        self.page_canvas.configure(scrollregion=self.page_canvas.bbox("all"))
+
+    def resize_page_content(self, event):
+        self.page_canvas.itemconfigure(self.page_window, width=event.width)
+        self.update_page_scrollregion()
+
+    def route_wheel(self, event):
+        target = self.root.winfo_containing(event.x_root, event.y_root)
+        if target is self.map:
+            if getattr(event, "num", None) == 4:
+                self.map.zoom_by(1, event)
+            elif getattr(event, "num", None) == 5:
+                self.map.zoom_by(-1, event)
+            else:
+                self.map.wheel(event)
+            return "break"
+        if getattr(event, "num", None) == 4:
+            direction = -1
+        elif getattr(event, "num", None) == 5:
+            direction = 1
+        elif event.delta:
+            delta = event.delta
+            # Windows reports 120 units per wheel notch; macOS and trackpads
+            # commonly report small signed deltas.
+            amount = max(1, int(abs(delta) / 120))
+            direction = -amount if delta > 0 else amount
+        else:
+            return "break"
+        self.page_canvas.yview_scroll(direction, "units")
+        return "break"
 
     def labeled_entry(self, parent, label, variable, width, command=None):
         box = ttk.Frame(parent); box.pack(side=LEFT, padx=(0, 8))
