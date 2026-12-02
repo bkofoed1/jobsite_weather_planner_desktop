@@ -37,3 +37,7 @@
 - Asked: Add icons for types of work and types of weather.
 - Changed: Added construction icons to activity controls, daily ratings, rating details, and hourly column headings. Added WMO weather-condition icons to daily forecast cards and hourly conditions.
 - Worked: Python syntax compilation passed; the GUI was not launched in this request.
+
+- Asked: Rerun the validation cases in `spec.md` and confirm they still pass.
+- Changed: Reran the same 60 deterministic checks against the current app calculation and input-validation functions; no code changed.
+- Worked: All 60 checks passed again, including the specified Middleton ratings, threshold boundaries, missing-hour handling, and DST fallback.
