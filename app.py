@@ -7,6 +7,7 @@ import csv
 import json
 import math
 import os
+import ssl
 import threading
 import time
 import urllib.parse
@@ -22,6 +23,7 @@ MIN_LAT, MAX_LAT = 24.0, 50.0
 MIN_LON, MAX_LON = -125.0, -66.0
 DEFAULT_SITE = (43.6900, -116.5000)
 BASE_URL = "https://api.open-meteo.com/v1/forecast"
+_TLS_CONTEXT = None
 COLORS = {
     "ink": "#172b3b", "muted": "#647584", "canvas": "#f4f6f7", "paper": "#ffffff",
     "line": "#dce4e8", "navy": "#18374a", "teal": "#167c79",
@@ -53,8 +55,39 @@ def parse_time(value: str) -> datetime_time:
 
 def request_json(url: str, timeout: int = 18):
     req = urllib.request.Request(url, headers={"User-Agent": "JobsiteWeatherPlanner/1.0 (desktop planning tool)"})
-    with urllib.request.urlopen(req, timeout=timeout) as response:
+    with urllib.request.urlopen(req, timeout=timeout, context=tls_context()) as response:
         return json.loads(response.read().decode("utf-8"))
+
+
+def tls_context():
+    """Use normal TLS verification, with common system CA bundles as fallbacks."""
+    global _TLS_CONTEXT
+    if _TLS_CONTEXT is not None:
+        return _TLS_CONTEXT
+    paths = ssl.get_default_verify_paths()
+    candidates = [os.environ.get("SSL_CERT_FILE"), paths.cafile]
+    try:
+        import certifi
+        candidates.append(certifi.where())
+    except ImportError:
+        pass
+    candidates.extend(("/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt", "/usr/local/etc/openssl/cert.pem"))
+    capaths = [os.environ.get("SSL_CERT_DIR"), paths.capath, "/etc/ssl/certs"]
+    for cafile in candidates:
+        if not cafile or not os.path.isfile(cafile):
+            continue
+        try:
+            capath = next((path for path in capaths if path and os.path.isdir(path)), None)
+            _TLS_CONTEXT = ssl.create_default_context(cafile=cafile, capath=capath)
+            return _TLS_CONTEXT
+        except (OSError, ssl.SSLError):
+            continue
+    # This also honors OpenSSL's compiled-in store and SSL_CERT_DIR if present.
+    context = ssl.create_default_context()
+    if context.cert_store_stats().get("x509_ca", 0) == 0:
+        raise ssl.SSLError("No trusted CA certificates found. Install Python's certificate bundle or configure SSL_CERT_FILE.")
+    _TLS_CONTEXT = context
+    return _TLS_CONTEXT
 
 
 def validate_value(key: str, value):
@@ -213,6 +246,7 @@ class MapCanvas(Canvas):
         self.drag_start = None
         self.tile_images = {}
         self.tile_pending = set()
+        self.tile_error = ""
         self.tile_dir = Path.home() / ".cache" / "jobsite_weather_planner" / "tiles"
         self.bind("<Configure>", lambda _e: self.redraw())
         self.bind("<Button-1>", self.click)
@@ -273,25 +307,38 @@ class MapCanvas(Canvas):
         self.create_rectangle(6, height - 27, 205, height - 5, fill="#ffffff", outline="#dce4e8")
         self.create_text(12, height - 16, text="© OpenStreetMap contributors", anchor="w", fill="#334b5a", font=("TkDefaultFont", 8))
         self.create_text(width - 10, 10, text="Click to place pin · drag to pan · +/- to zoom", anchor="ne", fill="#18374a", font=("TkDefaultFont", 9, "bold"))
+        if self.tile_error and not self.tile_images:
+            self.create_rectangle(width * .12, height * .34, width * .88, height * .68, fill="#ffffff", outline="#c9d5da", width=2)
+            message = "Map tiles could not be loaded. Check your connection and certificate trust."
+            if "CERTIFICATE_VERIFY_FAILED" in self.tile_error:
+                message = "TLS certificate verification failed while loading map tiles."
+            self.create_text(width / 2, height * .46, text=message, width=width * .68, justify="center", fill=COLORS["ink"], font=("TkDefaultFont", 11, "bold"))
+            self.create_text(width / 2, height * .55, text="Use “Retry map tiles” after fixing the connection.", fill=COLORS["muted"], font=("TkDefaultFont", 9))
+        elif self.tile_error:
+            self.create_rectangle(6, 6, min(width - 6, 335), 29, fill="#fff3d8", outline="#ead9b9")
+            self.create_text(12, 17, text="Some map tiles are unavailable · retry from site panel", anchor="w", fill="#735212", font=("TkDefaultFont", 8, "bold"))
 
     def request_tile(self, key):
-        if key in self.tile_pending: return
+        if key in self.tile_pending or self.tile_error: return
         self.tile_pending.add(key)
         z, x, y = key
         cache_path = self.tile_dir / str(z) / str(x) / f"{y}.png"
         def load():
             data = None
+            failure = ""
             try:
                 if cache_path.exists(): data = cache_path.read_bytes()
                 else:
                     req = urllib.request.Request(f"https://tile.openstreetmap.org/{z}/{x}/{y}.png", headers={"User-Agent": "JobsiteWeatherPlanner/1.0 (desktop map)"})
-                    with urllib.request.urlopen(req, timeout=8) as response: data = response.read()
+                    with urllib.request.urlopen(req, timeout=8, context=tls_context()) as response: data = response.read()
                     cache_path.parent.mkdir(parents=True, exist_ok=True)
                     cache_path.write_bytes(data)
-            except Exception:
-                pass
+            except Exception as error:
+                failure = str(error)
             if data:
                 self.after(0, lambda: self.install_tile(key, data))
+            elif failure:
+                self.after(0, lambda e=failure: self.tile_failed(key, e))
             else:
                 self.after(0, lambda: self.tile_pending.discard(key))
         threading.Thread(target=load, daemon=True).start()
@@ -301,9 +348,20 @@ class MapCanvas(Canvas):
             import base64
             image = __import__("tkinter").PhotoImage(data=base64.b64encode(data).decode("ascii"))
             self.tile_images[key] = image
-        except Exception:
-            pass
+        except Exception as error:
+            self.tile_error = str(error)
         self.tile_pending.discard(key)
+        self.redraw()
+
+    def tile_failed(self, key, error):
+        self.tile_pending.discard(key)
+        if not self.tile_error:
+            self.tile_error = error
+        self.redraw()
+
+    def retry_tiles(self):
+        self.tile_error = ""
+        self.tile_pending.clear()
         self.redraw()
 
     def click(self, event):
@@ -483,6 +541,7 @@ class PlannerApp:
         self.elevation_label.pack(anchor="w", pady=2)
         ttk.Separator(info).pack(fill=X, pady=8)
         ttk.Label(info, text="Site details are looked up when available. Forecast access and map tiles need an internet connection.", style="Muted.TLabel", wraplength=275).pack(anchor="w")
+        ttk.Button(info, text="Retry map tiles", command=self.map.retry_tiles).pack(anchor="w", pady=(8, 0))
         self.site_var.set(self.site_name)
         self.update_site_labels()
 

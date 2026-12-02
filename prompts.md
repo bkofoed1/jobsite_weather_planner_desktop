@@ -9,3 +9,7 @@
 - Asked: Read `spec.md` and build the described desktop app, using `index.html` as a behavior reference.
 - Changed: Added `app.py` with a Tkinter interface, OSM tile map, Open-Meteo forecast retrieval, timezone-aware work-hour calculations, activity ratings, local preference/cache storage, forecast details, and PDF/CSV/clipboard exports. Added `README.md` with run instructions. Left `index.html` unchanged.
 - Worked: Implementation is complete. I did not launch the GUI or exercise network-dependent behavior in this request.
+
+- Asked: Reported that the map was blank and Open-Meteo failed with `CERTIFICATE_VERIFY_FAILED`.
+- Changed: Added a verified TLS context that falls back to `certifi` or common system CA bundles, applied it to forecasts, reverse lookups, and map tiles, and added visible map tile errors with a retry button. Updated the README troubleshooting note.
+- Worked: The app now loads a CA store with 123 trusted roots while retaining required certificate and hostname verification. No live network request was made here.
