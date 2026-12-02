@@ -33,3 +33,7 @@
 - Asked: Run all validation cases in `spec.md` against the app's calculations and report expected versus actual values.
 - Changed: Ran 60 deterministic checks directly against the app's rating, aggregation, input validation, conversion, and forecast-hour preparation functions. No application code changed.
 - Worked: All 60 checks passed. The one explicit Middleton scenario matched Go / No-Go / Go. The spec mentions a second validation location in Stage 6 but does not define its inputs.
+
+- Asked: Add icons for types of work and types of weather.
+- Changed: Added construction icons to activity controls, daily ratings, rating details, and hourly column headings. Added WMO weather-condition icons to daily forecast cards and hourly conditions.
+- Worked: Python syntax compilation passed; the GUI was not launched in this request.

@@ -33,6 +33,7 @@ COLORS = {
 }
 ACTIVITIES = ("Crane lifts", "Concrete pours", "Roofing")
 ACTIVITY_KEYS = {"Crane lifts": "crane", "Concrete pours": "concrete", "Roofing": "roofing"}
+ACTIVITY_ICONS = {"Crane lifts": "🏗️", "Concrete pours": "🧱", "Roofing": "🏠"}
 STATE_ABBREV = {
     "Alabama":"AL", "Arizona":"AZ", "Arkansas":"AR", "California":"CA", "Colorado":"CO", "Connecticut":"CT", "Delaware":"DE", "Florida":"FL", "Georgia":"GA", "Idaho":"ID", "Illinois":"IL", "Indiana":"IN", "Iowa":"IA", "Kansas":"KS", "Kentucky":"KY", "Louisiana":"LA", "Maine":"ME", "Maryland":"MD", "Massachusetts":"MA", "Michigan":"MI", "Minnesota":"MN", "Mississippi":"MS", "Missouri":"MO", "Montana":"MT", "Nebraska":"NE", "Nevada":"NV", "New Hampshire":"NH", "New Jersey":"NJ", "New Mexico":"NM", "New York":"NY", "North Carolina":"NC", "North Dakota":"ND", "Ohio":"OH", "Oklahoma":"OK", "Oregon":"OR", "Pennsylvania":"PA", "Rhode Island":"RI", "South Carolina":"SC", "South Dakota":"SD", "Tennessee":"TN", "Texas":"TX", "Utah":"UT", "Vermont":"VT", "Virginia":"VA", "Washington":"WA", "West Virginia":"WV", "Wisconsin":"WI", "Wyoming":"WY", "District of Columbia":"DC"
 }
@@ -180,6 +181,21 @@ def weather_label(code):
     if code in (85, 86): return "Snow showers"
     if code in (95, 96, 99): return "Thunderstorm (forecast code)"
     return "Unknown conditions"
+
+
+def weather_icon(code):
+    try: code = int(code)
+    except (TypeError, ValueError): return "·"
+    if code == 0: return "☀️"
+    if code == 1: return "🌤️"
+    if code == 2: return "⛅"
+    if code == 3: return "☁️"
+    if code in (45, 48): return "🌫️"
+    if code in (51, 53, 55, 56, 57): return "🌦️"
+    if code in (61, 63, 65, 66, 67, 80, 81, 82): return "🌧️"
+    if code in (71, 73, 75, 77, 85, 86): return "❄️"
+    if code in (95, 96, 99): return "⛈️"
+    return "·"
 
 
 def convert_temp(value, units):
@@ -528,7 +544,7 @@ class PlannerApp:
         units.pack(side=LEFT, padx=(0, 10)); units.bind("<<ComboboxSelected>>", lambda _e: self.render())
         ttk.Label(row, text="Activities").pack(side=LEFT, padx=(5, 4))
         for name in ACTIVITIES:
-            ttk.Checkbutton(row, text=name, variable=self.activity_vars[name], command=self.on_activities_changed).pack(side=LEFT, padx=4)
+            ttk.Checkbutton(row, text=f"{ACTIVITY_ICONS[name]} {name}", variable=self.activity_vars[name], command=self.on_activities_changed).pack(side=LEFT, padx=4)
         ttk.Button(row, text="Refresh forecast", style="Primary.TButton", command=self.load_forecast).pack(side=RIGHT, padx=(6, 0))
         ttk.Button(row, text="Choose date…", command=self.open_calendar).pack(side=RIGHT)
         ttk.Label(controls, textvariable=self.date_error_var, foreground="#a43d3c").pack(anchor="w")
@@ -590,7 +606,7 @@ class PlannerApp:
         self.ratings_frame = ttk.Frame(detail); self.ratings_frame.pack(fill=X, pady=(0, 7))
         columns = ("time", "temp", "wind", "gust", "rainp", "precip", "conditions", "crane", "concrete", "roofing")
         self.table = ttk.Treeview(detail, columns=columns, show="headings", height=8)
-        headings = {"time":"Local time", "temp":"Temp", "wind":"Wind", "gust":"Gust", "rainp":"Rain %", "precip":"Precip", "conditions":"Conditions", "crane":"Crane", "concrete":"Concrete", "roofing":"Roofing"}
+        headings = {"time":"Local time", "temp":"Temp", "wind":"Wind", "gust":"Gust", "rainp":"Rain %", "precip":"Precip", "conditions":"Weather", "crane":"🏗 Crane", "concrete":"🧱 Concrete", "roofing":"🏠 Roofing"}
         for col in columns:
             self.table.heading(col, text=headings[col])
             self.table.column(col, width=100 if col == "conditions" else 84, anchor="w", stretch=(col == "conditions"))
@@ -896,7 +912,7 @@ class PlannerApp:
                 roofing, roofing_reason = rate_roofing(probability, precip)
                 all_rows.append({"time": local, "index": index, "temp": temp, "wind": wind, "gust": gust,
                              "probability": probability, "precip": precip, "apparent": apparent, "humidity": humidity,
-                             "code": code, "conditions": weather_label(code),
+                             "code": code, "conditions": f"{weather_icon(code)} {weather_label(code)}" if code is not None else "· Data unavailable",
                              "ratings": {"Crane lifts": crane, "Concrete pours": concrete, "Roofing": roofing},
                              "reasons": {"Crane lifts": crane_reason, "Concrete pours": concrete_reason, "Roofing": roofing_reason}})
             # Keep every expected local work-hour in the table. A missing API timestamp is
@@ -963,12 +979,18 @@ class PlannerApp:
             card.bind("<Button-1>", lambda _e, d=day["date"] : self.select_day(d))
             title = ttk.Label(card, text=day["date"].strftime("%a · %b %d"), font=("TkDefaultFont", 9, "bold"), background=COLORS["paper"])
             title.pack(anchor="w"); title.bind("<Button-1>", lambda _e, d=day["date"]: self.select_day(d))
+            day_codes = [row["code"] for row in day["all_rows"] if row["code"] is not None]
+            if day_codes:
+                common_code = max(set(day_codes), key=day_codes.count)
+                condition = ttk.Label(card, text=f"{weather_icon(common_code)} {weather_label(common_code)}", background=COLORS["paper"], foreground=COLORS["muted"], font=("TkDefaultFont", 8))
+                condition.pack(anchor="w", pady=(2, 0))
+                condition.bind("<Button-1>", lambda _e, d=day["date"]: self.select_day(d))
             for name in ACTIVITIES:
                 if not self.activity_vars[name].get(): continue
                 result, pct, incomplete = aggregate([{ "rating": row["ratings"][name]} for row in day["rows"]])
                 color, bg, icon = COLORS[result]
                 change = self.rating_changes.get((day["date"].isoformat(), name))
-                label = f"{icon} {name.split()[0]}: {result}"
+                label = f"{ACTIVITY_ICONS[name]} {icon} {name.split()[0]}: {result}"
                 if pct is not None: label += f" · {pct:.0f}%"
                 if incomplete: label += " *"
                 if change: label += f" · was {change[0]}"
@@ -1053,7 +1075,7 @@ class PlannerApp:
             if change: reason += f" Rating changed from {change[0]} to {change[1]} since the prior successful forecast."
             color, bg, icon = COLORS[rating]
             item = ttk.Frame(self.ratings_frame, padding=6, relief="solid", borderwidth=1); item.pack(side=LEFT, fill=X, expand=True, padx=3)
-            ttk.Label(item, text=f"{icon} {name}: {rating}" + (f" · {pct:.0f}% workability" if pct is not None else ""), foreground=color, background=bg, font=("TkDefaultFont", 9, "bold")).pack(anchor="w", fill=X)
+            ttk.Label(item, text=f"{ACTIVITY_ICONS[name]} {icon} {name}: {rating}" + (f" · {pct:.0f}% workability" if pct is not None else ""), foreground=color, background=bg, font=("TkDefaultFont", 9, "bold")).pack(anchor="w", fill=X)
             ttk.Label(item, text=("Incomplete data; workability uses available hours only. " if incomplete else "") + reason, foreground=COLORS["muted"], wraplength=300, justify=LEFT, font=("TkDefaultFont", 8)).pack(anchor="w", pady=(3, 0))
             self.install_wheel_handlers(item)
 
