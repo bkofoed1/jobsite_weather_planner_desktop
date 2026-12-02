@@ -14,6 +14,7 @@ import urllib.parse
 import urllib.request
 from datetime import date, datetime, time as datetime_time, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from tkinter import BOTH, END, LEFT, RIGHT, VERTICAL, W, X, Y, BooleanVar, StringVar, Tk, Toplevel, Canvas, filedialog, messagebox, ttk
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -557,6 +558,11 @@ class PlannerApp:
         self.elevation_label.pack(anchor="w", pady=2)
         ttk.Separator(info).pack(fill=X, pady=8)
         ttk.Label(info, text="Site details are looked up when available. Forecast access and map tiles need an internet connection.", style="Muted.TLabel", wraplength=275).pack(anchor="w")
+        zoom_controls = ttk.Frame(info)
+        zoom_controls.pack(anchor="w", pady=(8, 0))
+        ttk.Label(zoom_controls, text="Map zoom").pack(side=LEFT, padx=(0, 8))
+        ttk.Button(zoom_controls, text="−", width=3, command=lambda: self.map.zoom_by(-1)).pack(side=LEFT, padx=2)
+        ttk.Button(zoom_controls, text="+", width=3, command=lambda: self.map.zoom_by(1)).pack(side=LEFT, padx=2)
         ttk.Button(info, text="Retry map tiles", command=self.map.retry_tiles).pack(anchor="w", pady=(8, 0))
         self.site_var.set(self.site_name)
         self.update_site_labels()
@@ -616,20 +622,36 @@ class PlannerApp:
         self.update_page_scrollregion()
 
     def route_wheel(self, event):
-        target = event.widget
+        try:
+            target = self.root.winfo_containing(event.x_root, event.y_root)
+        except Exception:
+            target = None
+        if target is None:
+            target = event.widget
         inside_map = False
+        inside_app = False
         while target is not None:
             if target is self.map:
                 inside_map = True
+                inside_app = True
+                break
+            if target is self.root:
+                inside_app = True
                 break
             target = getattr(target, "master", None)
+        if not inside_app:
+            return "break"
         if inside_map:
+            map_event = SimpleNamespace(
+                x=event.x_root - self.map.winfo_rootx(),
+                y=event.y_root - self.map.winfo_rooty(),
+            )
             if getattr(event, "num", None) == 4:
-                self.map.zoom_by(1, event)
+                self.map.zoom_by(1, map_event)
             elif getattr(event, "num", None) == 5:
-                self.map.zoom_by(-1, event)
+                self.map.zoom_by(-1, map_event)
             else:
-                self.map.wheel(event)
+                self.map.wheel(SimpleNamespace(delta=getattr(event, "delta", 0), x=map_event.x, y=map_event.y))
             return "break"
         if getattr(event, "num", None) == 4:
             direction = -1
