@@ -41,3 +41,7 @@
 - Asked: Rerun the validation cases in `spec.md` and confirm they still pass.
 - Changed: Reran the same 60 deterministic checks against the current app calculation and input-validation functions; no code changed.
 - Worked: All 60 checks passed again, including the specified Middleton ratings, threshold boundaries, missing-hour handling, and DST fallback.
+
+- Asked: Write a short `README.md` describing the app, required packages, and start command.
+- Changed: Replaced the longer README with a concise summary, Python/Tkinter requirements, package note, and `python3 app.py` command.
+- Worked: Yes; README now contains the requested information.
