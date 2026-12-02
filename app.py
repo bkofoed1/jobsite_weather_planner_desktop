@@ -253,8 +253,8 @@ class MapCanvas(Canvas):
         self.bind("<B1-Motion>", self.drag)
         self.bind("<ButtonRelease-1>", self.release)
         self.bind("<MouseWheel>", self.wheel)
-        self.bind("<Button-4>", lambda _e: self.zoom_by(1))
-        self.bind("<Button-5>", lambda _e: self.zoom_by(-1))
+        self.bind("<Button-4>", lambda event: self.zoom_by(1, event))
+        self.bind("<Button-5>", lambda event: self.zoom_by(-1, event))
         self.bind("<KeyPress-plus>", lambda _e: self.zoom_by(1))
         self.bind("<KeyPress-equal>", lambda _e: self.zoom_by(1))
         self.bind("<KeyPress-minus>", lambda _e: self.zoom_by(-1))
@@ -306,7 +306,7 @@ class MapCanvas(Canvas):
         self.create_oval(sx - 3, sy - 3, sx + 3, sy + 3, fill="white", outline="")
         self.create_rectangle(6, height - 27, 205, height - 5, fill="#ffffff", outline="#dce4e8")
         self.create_text(12, height - 16, text="© OpenStreetMap contributors", anchor="w", fill="#334b5a", font=("TkDefaultFont", 8))
-        self.create_text(width - 10, 10, text="Click to place pin · drag to pan · +/- to zoom", anchor="ne", fill="#18374a", font=("TkDefaultFont", 9, "bold"))
+        self.create_text(width - 10, 10, text="Click to place pin · drag to pan · scroll to zoom", anchor="ne", fill="#18374a", font=("TkDefaultFont", 9, "bold"))
         if self.tile_error and not self.tile_images:
             self.create_rectangle(width * .12, height * .34, width * .88, height * .68, fill="#ffffff", outline="#c9d5da", width=2)
             message = "Map tiles could not be loaded. Check your connection and certificate trust."
@@ -398,12 +398,22 @@ class MapCanvas(Canvas):
     def move_pin(self, dlon, dlat):
         self.place_pin(max(MIN_LAT, min(MAX_LAT, self.pin[0] + dlat)), max(MIN_LON, min(MAX_LON, self.pin[1] + dlon)))
 
-    def zoom_by(self, delta):
+    def zoom_by(self, delta, event=None):
+        cursor_location = None
+        if event is not None:
+            origin_x, origin_y = self.view_origin()
+            cursor_location = self.unproject(event.x + origin_x, event.y + origin_y)
         self.zoom = max(3, min(12, self.zoom + delta))
+        if cursor_location is not None:
+            point_x, point_y = self.project(*cursor_location)
+            center_x = point_x - event.x + self.winfo_width() / 2
+            center_y = point_y - event.y + self.winfo_height() / 2
+            self.center = self.unproject(center_x, center_y)
         self.redraw()
 
     def wheel(self, event):
-        self.zoom_by(1 if event.delta > 0 else -1)
+        if event.delta:
+            self.zoom_by(1 if event.delta > 0 else -1, event)
 
 
 class PlannerApp:

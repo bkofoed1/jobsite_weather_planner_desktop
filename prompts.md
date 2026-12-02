@@ -13,3 +13,7 @@
 - Asked: Reported that the map was blank and Open-Meteo failed with `CERTIFICATE_VERIFY_FAILED`.
 - Changed: Added a verified TLS context that falls back to `certifi` or common system CA bundles, applied it to forecasts, reverse lookups, and map tiles, and added visible map tile errors with a retry button. Updated the README troubleshooting note.
 - Worked: The app now loads a CA store with 123 trusted roots while retaining required certificate and hostname verification. No live network request was made here.
+
+- Asked: Allow scrolling to zoom on the map.
+- Changed: Made mouse-wheel zoom explicit in the map instructions and anchored scroll-wheel zoom at the pointer. Added pointer anchoring for Linux wheel-button events and documented the interaction.
+- Worked: The wheel handlers are implemented for macOS/Windows and Linux Tk events; I did not launch the GUI in this request.

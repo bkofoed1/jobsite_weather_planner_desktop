@@ -14,6 +14,6 @@ The app loads forecast data from Open-Meteo and map tiles from OpenStreetMap. An
 
 HTTPS certificate checks remain enabled. The app uses the configured Python CA bundle, `certifi` when installed, or common system CA bundle locations. If none is available, install/update the certificate bundle for your Python distribution; on python.org macOS builds this is provided by that installation's **Install Certificates.command**.
 
-The map starts near Star, Idaho. Click the contiguous-US map to choose a site, set the planning date and work window, and refresh the forecast. The app rates crane lifts, concrete pours, and roofing with the planning thresholds in [spec.md](spec.md). Use **Save PDF**, **Export CSV**, or **Copy summary** to export the forecast.
+The map starts near Star, Idaho. Scroll over the map to zoom around the pointer, drag to pan, and click to choose a site. Set the planning date and work window, then refresh the forecast. The app rates crane lifts, concrete pours, and roofing with the planning thresholds in [spec.md](spec.md). Use **Save PDF**, **Export CSV**, or **Copy summary** to export the forecast.
 
 Ratings are planning guidance only. Confirm crane limits, concrete procedures, and roofing requirements against project documents and with qualified personnel.
