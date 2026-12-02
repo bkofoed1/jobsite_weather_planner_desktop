@@ -21,3 +21,7 @@
 - Asked: Reported that scrolling did not work for either the map or the page.
 - Changed: Added a vertically scrollable page container and centralized mouse-wheel routing. Wheel input now zooms the map while the pointer is over it and scrolls the page elsewhere, with macOS/Windows and Linux Tk event forms handled. Updated the run guide.
 - Worked: Python syntax compilation passed. The interactive GUI was not launched in this environment.
+
+- Asked: Reported that neither map zoom nor page scrolling worked despite the prior wheel-routing change.
+- Changed: Replaced the global wheel binding with direct bindings on every Tk widget, including forecast cards created later. Routing now detects whether the event's widget belongs to the map and otherwise scrolls the page.
+- Worked: Syntax compilation passed; interactive scrolling still needs confirmation in a running GUI on the user's setup.

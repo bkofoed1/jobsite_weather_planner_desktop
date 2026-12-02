@@ -511,11 +511,6 @@ class PlannerApp:
         self.page_window = self.page_canvas.create_window((0, 0), window=outer, anchor="nw")
         outer.bind("<Configure>", self.update_page_scrollregion)
         self.page_canvas.bind("<Configure>", self.resize_page_content)
-        # Tk delivers wheel events differently on macOS/Windows and X11. Route both
-        # forms centrally so the pointer decides between map zoom and page scrolling.
-        self.root.bind_all("<MouseWheel>", self.route_wheel, add="+")
-        self.root.bind_all("<Button-4>", self.route_wheel, add="+")
-        self.root.bind_all("<Button-5>", self.route_wheel, add="+")
         header = ttk.Frame(outer)
         header.pack(fill=X, pady=(0, 12))
         ttk.Label(header, text="Jobsite Weather Planner", style="Title.TLabel").pack(side=LEFT)
@@ -602,6 +597,16 @@ class PlannerApp:
         ttk.Button(actions, text="Save PDF…", command=self.export_pdf).pack(side=LEFT, padx=3)
         ttk.Button(actions, text="Export CSV…", command=self.export_csv).pack(side=LEFT, padx=3)
         ttk.Button(actions, text="Copy summary", command=self.copy_summary).pack(side=LEFT, padx=3)
+        self.install_wheel_handlers(self.root)
+
+    def install_wheel_handlers(self, widget):
+        # Bind each real widget directly. A global `all` binding is skipped by some
+        # native Tk/macOS input paths, especially for trackpads and embedded canvases.
+        widget.bind("<MouseWheel>", self.route_wheel, add="+")
+        widget.bind("<Button-4>", self.route_wheel, add="+")
+        widget.bind("<Button-5>", self.route_wheel, add="+")
+        for child in widget.winfo_children():
+            self.install_wheel_handlers(child)
 
     def update_page_scrollregion(self, _event=None):
         self.page_canvas.configure(scrollregion=self.page_canvas.bbox("all"))
@@ -611,8 +616,14 @@ class PlannerApp:
         self.update_page_scrollregion()
 
     def route_wheel(self, event):
-        target = self.root.winfo_containing(event.x_root, event.y_root)
-        if target is self.map:
+        target = event.widget
+        inside_map = False
+        while target is not None:
+            if target is self.map:
+                inside_map = True
+                break
+            target = getattr(target, "master", None)
+        if inside_map:
             if getattr(event, "num", None) == 4:
                 self.map.zoom_by(1, event)
             elif getattr(event, "num", None) == 5:
@@ -947,6 +958,7 @@ class PlannerApp:
             ttk.Label(card, text=f"{convert_temp(max(temps), self.units_var.get())} high" if temps else "Temperature unavailable", background=COLORS["paper"], foreground=COLORS["muted"], font=("TkDefaultFont", 8)).pack(anchor="w", pady=(4, 0))
             ttk.Label(card, text=f"Wind {convert_wind(max(winds), self.units_var.get())} · gust {convert_wind(max(gusts), self.units_var.get())}", background=COLORS["paper"], foreground=COLORS["muted"], font=("TkDefaultFont", 8)).pack(anchor="w")
             for widget in card.winfo_children(): widget.bind("<Button-1>", lambda _e, d=day["date"]: self.select_day(d))
+            self.install_wheel_handlers(card)
         if self.selected_date not in [day["date"] for day in self.days]: self.selected_date = self.days[0]["date"]
         self.select_day(self.selected_date, refresh=False)
 
@@ -1021,6 +1033,7 @@ class PlannerApp:
             item = ttk.Frame(self.ratings_frame, padding=6, relief="solid", borderwidth=1); item.pack(side=LEFT, fill=X, expand=True, padx=3)
             ttk.Label(item, text=f"{icon} {name}: {rating}" + (f" · {pct:.0f}% workability" if pct is not None else ""), foreground=color, background=bg, font=("TkDefaultFont", 9, "bold")).pack(anchor="w", fill=X)
             ttk.Label(item, text=("Incomplete data; workability uses available hours only. " if incomplete else "") + reason, foreground=COLORS["muted"], wraplength=300, justify=LEFT, font=("TkDefaultFont", 8)).pack(anchor="w", pady=(3, 0))
+            self.install_wheel_handlers(item)
 
     def set_status(self, message, kind="info"):
         if not hasattr(self, "status_label"):
